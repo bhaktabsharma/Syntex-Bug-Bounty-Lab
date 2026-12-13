@@ -363,3 +363,7 @@ Full methodology and recon phases are documented in [docs/methodology.md](docs/m
 This lab is for **educational purposes only**. All vulnerabilities are intentional. Do not use techniques practiced here against any system you do not own or have explicit written permission to test.
 
 **Hack the planet — legally.** 🌍
+
+## License
+
+MIT. See [LICENSE](LICENSE).
