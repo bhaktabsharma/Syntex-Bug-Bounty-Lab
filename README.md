@@ -17,8 +17,8 @@ A realistic, intentionally vulnerable corporate SaaS platform for bug bounty pra
 ## 🚀 Quick Start
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/syntex-lab.git
-cd syntex-lab
+git clone https://github.com/bhaktabsharma/Syntex-Bug-Bounty-Lab.git
+cd Syntex-Bug-Bounty-Lab/syntex-lab
 
 # Docker Compose v2 (modern — recommended):
 docker compose up --build
@@ -333,7 +333,7 @@ curl http://syntex.local/swagger.json | jq .paths
 python3 linkfinder.py -i http://syntex.local/js/config.js -o cli
 ```
 
-Full methodology and recon phases are documented in [docs/methodology.md](docs/methodology.md).
+Full methodology and recon phases are documented in [docs/methodology.md](syntex-lab/docs/methodology.md).
 
 ---
 
