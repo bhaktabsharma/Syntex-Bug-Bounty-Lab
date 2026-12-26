@@ -5,6 +5,7 @@ const router  = express.Router();
 const db      = require('../database/db');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { getLabMode, labFeatureVisible, enforceLabMode } = require('../middleware/program');
+const { getRegistryLabs } = require('../labs/registry');
 
 // ── Flag validation helper ────────────────────────────────────────
 async function validateAndAwardFlag(flagSlug, flagValue, userId, reportId) {
@@ -305,5 +306,82 @@ router.get('/examples/accepted',       (req,res)=>res.render('program/examples/a
 router.get('/examples/duplicate',      (req,res)=>res.render('program/examples/duplicate',      {title:'Example: Duplicate',    mode:getLabMode(),user:req.session.user||null}));
 router.get('/examples/informative',    (req,res)=>res.render('program/examples/informative',    {title:'Example: Informative',  mode:getLabMode(),user:req.session.user||null}));
 router.get('/examples/not-applicable', (req,res)=>res.render('program/examples/not-applicable', {title:'Example: N/A',          mode:getLabMode(),user:req.session.user||null}));
+
+// ── Lab Registry & Per-Lab Reset & Progress Export ───────────────
+router.get('/labs', async (req, res) => {
+    try {
+        const userId = req.session?.userId || null;
+        const labs = await getRegistryLabs(db, userId);
+        const category = req.query.category || '';
+        const difficulty = req.query.difficulty || '';
+        const status = req.query.status || '';
+
+        const filtered = labs.filter((l) => {
+            if (category && l.category !== category) return false;
+            if (difficulty && l.difficulty !== difficulty) return false;
+            if (status === 'solved' && !l.solved) return false;
+            if (status === 'unsolved' && l.solved) return false;
+            return true;
+        });
+
+        const categories = Array.from(new Set(labs.map((l) => l.category))).sort();
+        const difficulties = ['easy', 'medium', 'hard'];
+
+        res.render('program/labs', {
+            title: 'Lab Registry — Syntex Bounty Console',
+            labs: filtered,
+            totalCount: labs.length,
+            solvedCount: labs.filter((l) => l.solved).length,
+            categories,
+            difficulties,
+            filters: { category, difficulty, status },
+            mode: getLabMode(),
+            user: req.session.user || null,
+        });
+    } catch (err) {
+        res.status(500).render('error', { title: 'Error', message: err.message, status: 500, user: req.session.user || null });
+    }
+});
+
+router.post('/labs/:id/reset', requireAuth, async (req, res) => {
+    try {
+        const slug = String(req.params.id || '').trim();
+        await db.query(`DELETE FROM user_flags WHERE user_id = $1 AND flag_slug = $2`, [req.session.userId, slug]);
+        if (req.headers.accept && req.headers.accept.includes('application/json')) {
+            return res.json({ success: true, reset: slug });
+        }
+        return res.redirect('/program/labs?reset=' + encodeURIComponent(slug));
+    } catch (err) {
+        return res.status(500).json({ error: err.message });
+    }
+});
+
+router.get('/progress/export', requireAuth, async (req, res) => {
+    try {
+        const userId = req.session.userId;
+        const labs = await getRegistryLabs(db, userId);
+        const solved = labs.filter((l) => l.solved).map((l) => ({
+            id: l.id,
+            title: l.title,
+            category: l.category,
+            difficulty: l.difficulty,
+            severity: l.severity,
+            points: l.points,
+        }));
+        const payload = {
+            schemaVersion: 1,
+            exportedAt: new Date().toISOString(),
+            username: req.session.user?.username || 'researcher',
+            mode: getLabMode(),
+            solvedCount: solved.length,
+            totalLabs: labs.length,
+            solved,
+        };
+        res.setHeader('Content-Disposition', 'attachment; filename="syntex-progress.json"');
+        return res.json(payload);
+    } catch (err) {
+        return res.status(500).json({ error: err.message });
+    }
+});
 
 module.exports = router;

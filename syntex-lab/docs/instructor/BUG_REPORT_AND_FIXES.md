@@ -1,4 +1,6 @@
-# Syntex Lab — Bug Report & Fixes
+# Syntex Lab — Bug Report & Fixes (Instructor Reference)
+
+> **⚠️ INSTRUCTOR / SPOILER WARNING:** This document lists internal vulnerability locations and implementation details. Learners should not read this file before attempting the labs.
 
 ## Summary
 Comprehensive security audit of syntex-lab backend revealing **15+ critical and high-priority issues** requiring immediate fixes.

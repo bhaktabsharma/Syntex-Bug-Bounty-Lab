@@ -1,0 +1,22 @@
+name: Bug Report
+description: Report an unintended bug, broken lab, or containment issue
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the issue (note that intentional lab vulnerabilities are expected).
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS and Docker / Node version
+      placeholder: "Ubuntu 24.04, Docker 28.x, Node 20"

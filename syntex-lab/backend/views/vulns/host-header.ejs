@@ -14,14 +14,11 @@
             <% } else { %>
             <div class="alert alert-success">
               <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-              Reset link sent (simulated). Check below in lab mode.
+              Reset link sent (simulated): <code><%= resetLink %></code>
             </div>
-            
-              <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">
-                Attack: set <code>Host: attacker.com</code> header → victim clicks link to attacker's server with valid reset token.
-              </div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">
+              Attack: set <code>Host: attacker.com</code> header → victim clicks link to attacker's server with valid reset token.
             </div>
-            <% } %>
             <% } %>
           </div>
         </div>

@@ -30,6 +30,20 @@ docker-compose up --build
 Wait ~30 seconds for seeding, then visit:
 - `http://localhost:3000` — target website
 - `http://localhost:3000/program` — bug bounty platform
+- `http://localhost:3000/program/labs` — filterable Lab Registry & progress export
+
+### Architecture & Containment
+
+```text
+Browser (127.0.0.1) ─▶ nginx (80/3000) ─▶ Node/Express App (non-root, read-only rootfs) ─▶ PostgreSQL (internal network)
+                    └─ dnsmasq (5353, digest-pinned)
+```
+
+- **Host-run guard:** `npm start` refuses to run outside Docker unless `SYNTEX_ALLOW_HOST_RUN=1` is set, and binds `127.0.0.1` by default.
+- **No internet egress:** `app` and `db` run on `syntex_internal` (`internal: true`), non-root (`node`), with `read_only: true`, `cap_drop: [ALL]`, and `no-new-privileges`.
+- **Preflight doctor:** `cd syntex-lab/backend && npm run doctor` checks Docker, ports, and `.local` DNS resolution.
+- **Port overrides:** If `80`, `3000`, or `5353` are in use, set `SYNTEX_HTTP_PORT`, `SYNTEX_APP_PORT`, or `SYNTEX_DNS_PORT`.
+- **Reset & removal:** `docker compose down -v` stops all containers and removes the database volume. To undo `/etc/hosts` entries, remove the `syntex.local` block from `/etc/hosts` (Linux/macOS) or `C:\Windows\System32\drivers\etc\hosts` (Windows).
 
 Full setup, `/etc/hosts` config, and Windows/WSL instructions are in [docs/setup.md](syntex-lab/docs/setup.md).
 
@@ -363,6 +377,16 @@ Full methodology and recon phases are documented in [docs/methodology.md](syntex
 This lab is for **educational purposes only**. All vulnerabilities are intentional. Do not use techniques practiced here against any system you do not own or have explicit written permission to test.
 
 **Hack the planet — legally.** 🌍
+
+### ☕ Support This Project
+
+If you find this project useful, consider supporting its development. Support is optional and helps maintain the project and create more free open-source cybersecurity and developer tools.
+
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://www.buymeacoffee.com/bhaktabsharma)
+
+[Buy me a coffee](https://www.buymeacoffee.com/bhaktabsharma)
+
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/bhaktabsharma)
 
 ## License
 
