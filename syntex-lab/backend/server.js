@@ -5,6 +5,15 @@ const express      = require('express');
 const session      = require('express-session');
 const cookieParser = require('cookie-parser');
 const path         = require('path');
+const {
+    assertLabContainment,
+    hostAllowlistMiddleware,
+    requireSameSiteForRce,
+} = require('./middleware/containment');
+
+if (require.main === module) {
+    assertLabContainment();
+}
 
 const app = express();
 
@@ -26,7 +35,11 @@ app.use(session({
     cookie: { httpOnly: false, secure: false, maxAge: 30 * 24 * 60 * 60 * 1000 },
 }));
 
-// ─── CORS (misconfigured — reflects any origin) ───────────────────
+// ─── Containment (Host allowlist + same-site RCE guard) ──────────
+app.use(hostAllowlistMiddleware);
+app.use(requireSameSiteForRce);
+
+// ─── CORS (misconfigured on lab API routes only) ──────────────────
 app.use(require('./middleware/cors'));
 
 // ─── LAB_MODE globals ─────────────────────────────────────────────
@@ -232,9 +245,21 @@ if (process.env.WS_ENABLED !== 'false') {
 }
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[SYNTEX] http://0.0.0.0:${PORT}  mode=${getLabMode()}`);
-    console.log(`[SYNTEX] Program platform: /program`);
-});
+const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
 
-module.exports = { app, server };
+function startServer() {
+    assertLabContainment();
+    return server.listen(PORT, BIND_HOST, () => {
+        console.log('================================================================');
+        console.log('  ⚠️  SYNTEX LAB — LOCAL/LAB USE ONLY — INTENTIONALLY VULNERABLE');
+        console.log(`  Listening on http://${BIND_HOST}:${PORT}  mode=${getLabMode()}`);
+        console.log('  Program platform: /program');
+        console.log('================================================================');
+    });
+}
+
+if (require.main === module) {
+    startServer();
+}
+
+module.exports = { app, server, startServer };

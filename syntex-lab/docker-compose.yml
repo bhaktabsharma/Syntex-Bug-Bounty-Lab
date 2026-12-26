@@ -1,26 +1,30 @@
 # ============================================================
-#  SYNTEX LAB v4.1 — Vulnerable Bug Bounty Practice Lab
+#  SYNTEX LAB v4.2 — Vulnerable Bug Bounty Practice Lab
 #  ⚠️  LOCAL USE ONLY — DO NOT EXPOSE TO ANY NETWORK
-#  All ports bound to 127.0.0.1 (localhost only)
+#  All published ports are bound to 127.0.0.1 (loopback only).
+#  App and DB run on an internal network with no internet egress.
 # ============================================================
 
 x-common-env: &common-env
   NODE_ENV: production
+  SYNTEX_IN_CONTAINER: "1"
+  BIND_HOST: "0.0.0.0"
   DB_HOST: db
   DB_PORT: 5432
   DB_NAME: syntex_db
   DB_USER: syntex_admin
-  DB_PASS: Synx@2024!Prod
-  SESSION_SECRET: syntex_session_secret_2024
-  JWT_SECRET: secret123
+  # LAB-ONLY intentionally static credentials and secrets
+  DB_PASS: Synx@2024!Prod # LAB-ONLY
+  SESSION_SECRET: syntex_session_secret_2024_LAB_ONLY
+  JWT_SECRET: secret123 # LAB-ONLY weak secret for JWT cracking lesson
   LAB_MODE: ${LAB_MODE:-beginner}
   UPLOAD_DIR: /app/public/uploads
-  AWS_ACCESS_KEY: AKIAIOSFODNN7EXAMPLE
-  AWS_SECRET_KEY: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+  AWS_ACCESS_KEY: AKIAIOSFODNN7EXAMPLE # LAB-ONLY fake credential
+  AWS_SECRET_KEY: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY # LAB-ONLY fake credential
   S3_BUCKET: syntex-uploads-prod
-  STRIPE_SK: sk_live_51Hfake_lab_only
-  INTERNAL_API_KEY: int_key_9f8e7d6c5b4a3z2y1x
-  INTERNAL_API_URL: http://10.0.0.50:8080
+  STRIPE_SK: sk_live_51Hfake_lab_only # LAB-ONLY fake key
+  INTERNAL_API_KEY: int_key_9f8e7d6c5b4a3z2y1x # LAB-ONLY
+  INTERNAL_API_URL: http://10.0.0.50:8080 # LAB-ONLY
   FLAG_SSTI: FLAG{SSTI_EJS_TEMPLATE_CODE_EXEC}
   GRAPHQL_INTROSPECTION: "true"
   WS_ENABLED: "true"
@@ -29,21 +33,21 @@ services:
 
   # ── DNS server — enables subdomain discovery tools ─────────
   dns:
-    image: andyshinn/dnsmasq:latest
+    image: andyshinn/dnsmasq@sha256:4fea93e30551a5971e8934c4b47f70d293c2774a9c7dae1edb1a663e2b2402a3
     container_name: syntex_dns
     restart: unless-stopped
     ports:
-      - "127.0.0.1:5353:53/udp"
-      - "127.0.0.1:5353:53/tcp"
+      - "127.0.0.1:${SYNTEX_DNS_PORT:-5353}:53/udp"
+      - "127.0.0.1:${SYNTEX_DNS_PORT:-5353}:53/tcp"
     volumes:
       - ./dns/dnsmasq.conf:/etc/dnsmasq.conf:ro
     cap_add:
       - NET_ADMIN
     networks:
-      syntex_net:
+      syntex_edge:
         ipv4_address: 172.28.0.10
 
-  # ── PostgreSQL database ────────────────────────────────────
+  # ── PostgreSQL database (internal network only) ────────────
   db:
     image: postgres:15-alpine
     container_name: syntex_db
@@ -51,21 +55,19 @@ services:
     environment:
       POSTGRES_DB: syntex_db
       POSTGRES_USER: syntex_admin
-      POSTGRES_PASSWORD: Synx@2024!Prod
+      POSTGRES_PASSWORD: Synx@2024!Prod # LAB-ONLY
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./backend/database/init.sql:/docker-entrypoint-initdb.d/01-init.sql
-    ports:
-      - "127.0.0.1:5432:5432"
+      - ./backend/database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     networks:
-      - syntex_net
+      - syntex_internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U syntex_admin -d syntex_db"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
-  # ── Main application ───────────────────────────────────────
+  # ── Main application (non-root, read-only, no internet egress) ──
   app:
     build: ./backend
     container_name: syntex_app
@@ -73,45 +75,55 @@ services:
     environment:
       <<: *common-env
       PORT: 3000
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
     volumes:
-      - ./backend/public/uploads:/app/public/uploads
-    ports:
-      - "127.0.0.1:3000:3000"
+      - ./backend/public/uploads:/app/public/uploads:rw
     depends_on:
       db:
         condition: service_healthy
     networks:
-      - syntex_net
+      - syntex_internal
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health',r=>process.exit(r.statusCode===200?0:1))"]
-      interval: 15s
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/health',r=>process.exit(r.statusCode===200?0:1))"]
+      interval: 10s
       timeout: 5s
-      retries: 3
+      retries: 5
+      start_period: 10s
 
-  # ── Nginx reverse proxy with all vhosts ───────────────────
+  # ── Nginx reverse proxy (bridges edge and internal network) ─
   nginx:
     image: nginx:alpine
     container_name: syntex_nginx
     restart: unless-stopped
     ports:
-      - "127.0.0.1:80:80"
+      - "127.0.0.1:${SYNTEX_HTTP_PORT:-80}:80"
+      - "127.0.0.1:${SYNTEX_APP_PORT:-3000}:3000"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
-      - app
+      app:
+        condition: service_healthy
     networks:
-      - syntex_net
+      - syntex_edge
+      - syntex_internal
 
 volumes:
   postgres_data:
 
 networks:
-  syntex_net:
+  syntex_edge:
     driver: bridge
     ipam:
       config:
         - subnet: 172.28.0.0/16
-
-# ── Profiles for difficulty modes ──────────────────────────
-# docker compose --profile beginner up
-# docker compose --profile realistic up
+  syntex_internal:
+    driver: bridge
+    internal: true

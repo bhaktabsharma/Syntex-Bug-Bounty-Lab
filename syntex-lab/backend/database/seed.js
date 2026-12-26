@@ -18,6 +18,18 @@ async function seed() {
     const client = await pool.connect();
 
     try {
+        console.log('[SEED] Checking database state...');
+        const existing = await client.query('SELECT COUNT(*)::int AS cnt FROM users');
+        if (existing.rows[0].cnt > 0) {
+            console.log(`[SEED] Database already seeded (${existing.rows[0].cnt} users). Ensuring flags are synced...`);
+            await client.query('BEGIN');
+            await seedAllFlags(client);
+            await seedExtraFlags(client);
+            await client.query('COMMIT');
+            console.log('[SEED] ✅ Idempotent flag sync complete.');
+            return;
+        }
+
         console.log('[SEED] Starting database seed...');
         await client.query('BEGIN');
 
@@ -579,7 +591,9 @@ async function seed() {
     }
 }
 
-seed();
+if (require.main === module) {
+    seed();
+}
 
 // ── v3.0 seed additions (called after main seed) ────────────
 async function seedV3(client) {
@@ -833,4 +847,4 @@ async function seedExtraFlags(client) {
 
 // Re-export with new function
 const _origExports = module.exports;
-module.exports = { ...(_origExports || {}), seedExtraFlags };
+module.exports = { ...(_origExports || {}), seed, seedExtraFlags };

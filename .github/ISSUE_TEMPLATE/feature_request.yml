@@ -1,0 +1,11 @@
+name: Feature Request
+description: Suggest a new lab, hint improvement, or platform enhancement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe what you would like to add or improve.
+    validations:
+      required: true
